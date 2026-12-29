@@ -5,7 +5,7 @@ const RIDES=[
  [['Inner lakeside lap','8',0,'E'],['Outer lap','12',0,'E'],['Lingang city route','25',0,'E'],['Lake and Hangzhou Bay','33',0,'E']],
  [['Good to know','Open to the sea wind. The lap is short, so you can repeat it for distance.'],['Getting there','About 100 km there and back by bike from the centre, or a taxi that takes bikes.']],[['滴水湖站','Dīshuǐhú Zhàn','Dishui Lake metro station']]],
 ['淀山湖','Diànshānhú','Dianshan Lake',0,'The classic flat ride west of the city, along the lake and past the water town of Zhujiajiao.',
- [['Lakeside green path','25',0,'E'],['Zhujiajiao to Grand View Garden','31',0,'E'],['Longer lake variants','40 to 45',0,'M'],['Round trip from the centre','120',0,'H']],
+ [['Lakeside green path','25',0,'E'],['Zhujiajiao to Grand View Garden and back','31',0,'E'],['Longer lake variants','40 to 45',0,'M'],['Around the whole lake, measured on the map','52',0,'M'],['Round trip from the centre','120',0,'H']],
  [['Good to know','Little shade on Songze Avenue. The source for the 120 km route is from 2015 and reports some poor surface.'],['Bike rental','A Giant station at the lake has been reported to rent road bikes. Price and opening not confirmed.']],[['捷安特淀山湖骑行驿站','Jié\'āntè Diànshānhú Qíxíng Yìzhàn','Giant cycling station, Dianshan Lake'],['上海大观园','Shànghǎi Dàguānyuán','Shanghai Grand View Garden']]],
 ['元荡','Yuándàng','Yuandang Lake loop',0,'A mostly flat lap of a smaller lake on the Jiangsu border, just past Dianshan Lake.',
  [['Lake lap','23',0,'E']],[['Good to know','Easy to add to a Dianshan Lake ride.']],[]],
@@ -16,15 +16,15 @@ const RIDES=[
  [['2026 race stage','100',0,'M'],['Fengxian round trip from the centre','120',0,'H']],
  [['Good to know','The race ran on this distance with its own traffic control. On a normal day expect traffic and wind.'],['Start point','The forest park is a landmark near the coast that Claude picked, not the race start.']],[]],
 ['金山城市沙滩','Jīnshān Chéngshì Shātān','Jinshan City Beach',0,'A flat ride across the south west to the beach on Hangzhou Bay.',
- [['One way from the centre','70',0,'M'],['There and back','140',0,'H']],
+ [['One way from Shanghai Zoo','70',0,'M'],['There and back','140',0,'H']],
  [['Good to know','Uses ordinary main roads, so there is traffic. The route source is from 2022.']],[]],
 ['崇明岛','Chóngmíng Dǎo','Chongming Island',0,'Quiet, flat country roads on the island that hosts the women\'s UCI Tour of Chongming.',
- [['2026 pro race stages','110 to 129',0,'H'],['Full island loop','256',0,'H']],
- [['Good to know','Any shorter distance works, for example around Dongping forest park or Mingzhu Lake. Wind is the difficulty.'],['Ferry with a bike','High-speed ferries from Baoyang Wharf accept folding bikes and ordinary bikes taken apart. Whether an assembled bike can go on another ferry is not confirmed.']],[['宝杨码头','Bǎoyáng Mǎtou','Baoyang Wharf'],['东平国家森林公园','Dōngpíng Guójiā Sēnlín Gōngyuán','Dongping National Forest Park'],['明珠湖湿地公园','Míngzhūhú Shīdì Gōngyuán','Mingzhu Lake Wetland Park']]],
+ [['Village ride in Miaozhen','25',0,'E'],['2026 pro race stages','109 to 129',0,'H'],['Lap on the main roads, measured on the map','160',0,'H'],['Full island loop','256',0,'H']],
+ [['Good to know','The village ride starts and ends at the M515 creative park. On the long ones, wind is the difficulty.'],['Ferry with a bike','High-speed ferries from Baoyang Wharf accept folding bikes and ordinary bikes taken apart. Whether an assembled bike can go on another ferry is not confirmed.']],[['庙镇M515文创园','Miàozhèn M515 Wénchuàngyuán','M515 creative park, start of the village ride'],['宝杨码头','Bǎoyáng Mǎtou','Baoyang Wharf'],['东平国家森林公园','Dōngpíng Guójiā Sēnlín Gōngyuán','Dongping National Forest Park'],['明珠湖湿地公园','Míngzhūhú Shīdì Gōngyuán','Mingzhu Lake Wetland Park']]],
 ['长兴岛','Chángxīng Dǎo','Changxing Island',0,'Flat island between Pudong and Chongming, a shorter day than Chongming.',
- [['Island ride','86',0,'M']],[['Getting there','How to cross with an assembled bike is not confirmed. Ask at the ferry before you plan the day.']],[]],
+ [['Along the island and back, measured on the map','43',0,'M'],['Longest published ride','86',0,'M']],[['Good to know','The 86 km figure was published without its roads. The island road itself is about 21 km long.'],['Getting there','How to cross with an assembled bike is not confirmed. Ask at the ferry before you plan the day.']],[]],
 ['横沙岛','Héngshā Dǎo','Hengsha Island',0,'The smallest and quietest of the three islands, flat all the way.',
- [['Island ride','78',0,'M']],[['Getting there','How to cross with an assembled bike is not confirmed. Ask at the ferry before you plan the day.']],[]],
+ [['Island lap, measured on the map','24',0,'E'],['Longest published ride','78',0,'M']],[['Good to know','The 78 km figure was published without its roads. It is about three laps.'],['Getting there','How to cross with an assembled bike is not confirmed. Ask at the ferry before you plan the day.']],[]],
 ['东岸滨江绿道','Dōng\'àn Bīnjiāng Lǜdào','Huangpu East Bund greenway',0,'Riverside path with the skyline. For an easy spin only, not for training.',
  [['Greenway, one way','24',0,'E']],[['Rules','15 km/h limit, 5 km/h in slow zones, and racing is banned.']],[]],
 ['西山岛','Xīshān Dǎo','Xishan Island, Suzhou',1,'An island in Lake Tai with a full loop by the water. About 80 km from Shanghai to Suzhou.',
@@ -37,11 +37,11 @@ const RIDES=[
  [['Zhongtai rolling route','58',550,'H'],['Longer rolling route','88',750,'H']],
  [['Good to know','The shorter route has three walls of about 20%. Figures from a local rider\'s list, 2024.']],[]],
 ['莫干山','Mògān Shān','Moganshan',1,'Bamboo mountain north of Hangzhou, with the hardest climbing on this list.',
- [['Rolling roads at the foot','40',0,'M'],['Climb to the top','15',0,'H'],['Around Moganshan from Hangzhou','148',1300,'H']],
- [['Good to know','About 6 km of the climb is steep. No exact gradient was found. Check your brakes before going down.']],[]]
+ [['Rolling roads at the foot','40',0,'M'],['Climb to the top','15',0,'H'],['Loop around the mountain','42 to 54','650 to 750','H'],['Around Moganshan from Hangzhou','148',1300,'H']],
+ [['Good to know','About 6 km of the climb is steep, and riders report bends of about 11% on the way down. Check your brakes before going down.']],[]]
 ];
 const RIDE_NOTES=[
 ['Bikes on the metro','An assembled bike is not allowed. Only a packed folding bike can go on board, so ride out or take a taxi that has room.'],
 ['Renting a road bike','Names reported by riders. Prices and opening hours are not confirmed, so call or message first.'],
-['Before you go','Distances come from published routes and races. They are not GPS tracks, so plan the exact way in a map app.']];
+['Before you go','Distances come from published routes and races. The maps are drawn on real roads from OpenStreetMap, but no line is a recorded GPS track. Dashed lines are approximate, so plan the exact way in Amap.']];
 const RIDE_SHOPS=[['骑骑租车','Qíqí Zūchē','Qiqi bike rental'],['骑刻租车','Qíkè Zūchē','Qike bike rental'],['捷安特浦东滨江体验中心','Jié\'āntè Pǔdōng Bīnjiāng Tǐyàn Zhōngxīn','Giant centre, Pudong riverside']];

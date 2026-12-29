@@ -71,7 +71,7 @@
 <section id="v-ride" hidden>
 <div class="band" id="rband"><div class="wrap"><div><h1>Road cycling</h1><p>Where to ride a road bike, and how far</p></div><div class="ba" id="ra" aria-hidden="true"></div></div></div>
 <div class="wrap"><dl class="key"><div><dt><i class="lE">Easy</i></dt><dd>Flat, up to 40 km</dd></div><div><dt><i class="lM">Moderate</i></dt><dd>Flat up to about 100 km, or short hills</dd></div><div><dt><i class="lH">Hard</i></dt><dd>Longer than that, or long or steep climbs</dd></div></dl>
-<p class="fine">These levels are Claude's rating from distance and hills, not an official one.</p>
+<p class="fine">These levels are Claude's rating from distance and hills, not an official one. Open a ride to see its map.</p>
 <h2>In Shanghai</h2><ul id="ride0" class="big-list"></ul><h2>Outside Shanghai, with real climbs</h2><ul id="ride1" class="big-list"></ul><div id="ridenotes"></div></div>
 </section>
 <section id="v-saved" class="wrap" hidden><h1>Saved</h1><div id="saved"></div></section>
@@ -81,11 +81,13 @@
 
 <dialog id="sheet" aria-label="Place"><div id="sbody"></div></dialog>
 <dialog id="card"><div id="dl" lang="zh-CN">师傅，请带我去</div><div id="dz" lang="zh-CN"></div><div id="dp" lang="zh-Latn"></div><div id="da" lang="zh-CN"></div><button id="dx">Close</button></dialog>
+<dialog id="big" aria-label="Route map"><div id="mapin"></div><button class="shut" id="bx" aria-label="Close"><svg><use href="#i-x"/></svg></button></dialog>
 <div id="toast" role="status"></div>
 <script src="data.js"></script>
 <script src="top.js"></script>
 <script src="entry.js"></script>
 <script src="rides.js"></script>
+<script src="maps.js"></script>
 <script src="pinyin.js"></script>
 <script src="app.js"></script>
 </body></html>

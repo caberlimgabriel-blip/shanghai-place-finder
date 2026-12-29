@@ -120,6 +120,15 @@ const RIDE=new Map(RIDES.map(r=>[r[0],{en:r[2],out:r[3],text:r[4],opts:r[5],info
 const lvl=k=>el('i','l'+k,LEVEL[k]);
 function rideChips(r){const d=el('span','chips'),n=r.opts.flatMap(o=>o[1].split(' to ').map(Number)),a=Math.min(...n),b=Math.max(...n);
   d.append(el('i','c-pay',(a==b?a:a+' to '+b)+' km'));for(const k of'EMH')if(r.opts.some(o=>o[3]==k))d.append(lvl(k));return d}
+// Route map, drawn offline from MAPS. A dashed line is approximate
+function mapSvg(k){const m=MAPS[k],t=m.t.map(([en,zh,x,y,s])=>{const mid=s!='l'&&s!='r',tx=s=='l'?x-7:s=='r'?x+7:Math.min(Math.max(x,54),300),ty=s=='t'?y-20:s=='b'?y+16:s=='c'?y:y-1;
+    return (s=='c'?'':`<circle cx="${x}" cy="${y}" r="3.6"/>`)+`<text x="${tx}" y="${ty}" text-anchor="${mid?'middle':s=='l'?'end':'start'}"${s=='c'?' class="q"':''}>${en}<tspan x="${tx}" dy="12.5">${zh}</tspan></text>`}).join('');
+  const line=m.r.map((r,i)=>`<path class="halo" d="${r.d}"/><path class="r${i}${r.f?'':' ap'}" d="${r.d}"/>`).reverse().join('');
+  return `<svg class="map" viewBox="0 0 350 ${m.h}" role="img" aria-label="Route map"><path class="mg" d="${m.g}"/><path class="mw" fill-rule="evenodd" d="${m.w}"/><g class="ml"><path class="mb" d="${m.b}"/><path class="ma" d="${m.a}"/>${line}</g><g class="mt">${t}</g><g class="ms"><path d="M12 ${m.h-14}v4h${m.s[1]}v-4"/><text x="${17+m.s[1]}" y="${m.h-9}">${m.s[0]} km</text></g></svg>`}
+function rideMap(r){const m=MAPS[r.p.zh],d=el('div','mapbox'),b=el('button','mapbtn');b.setAttribute('aria-label','Enlarge the map');b.innerHTML=mapSvg(r.p.zh);b.append(el('span','','Tap to enlarge'));b.onclick=()=>bigMap(r);d.append(b);
+  for(const[i,x]of m.r.entries()){const l=el('div','leg');l.innerHTML=`<svg viewBox="0 0 34 6" class="map"><path class="r${i}${x.f?'':' ap'}" d="M2 3h30"/></svg>`;const t=el('div');t.append(el('b','',x.n+', '+x.km+' km'),el('span','',x.f?'Follows the roads named for this route.':'Approximate line. Claude joined the known places along real roads, so the usual route can differ.'));l.append(t);d.append(l)}
+  return d}
+function bigMap(r){const h=$('mapin');h.innerHTML=mapSvg(r.p.zh);$('big').showModal();h.scrollLeft=(h.scrollWidth-h.clientWidth)/2;h.scrollTop=(h.scrollHeight-h.clientHeight)/2}
 function rideFacts(r){const d=el('div','facts');
   for(const[t,km,up,k]of r.opts){const s=el('div','opt'),x=el('div');x.append(el('b','',t),el('span','',km+' km'+(up?', '+up+' m of climbing':'')));s.append(x,lvl(k));d.append(s)}
   for(const[h,t]of r.info){const s=el('div');s.append(el('b','',h),el('span','',t));d.append(s)}return d}
@@ -151,7 +160,7 @@ async function copy(text){
     let ok=false;try{ok=document.execCommand('copy')}catch{} t.remove();return ok;
   }
 }
-function toast(text,act,on,keep){const t=$('toast');t.replaceChildren(text);if(act){const b=el('button','',act);b.onclick=on;t.append(b)}t.classList.add('on');clearTimeout(toast.t);if(!keep)toast.t=setTimeout(()=>t.classList.remove('on'),2400)}
+function toast(text,act,on,keep){const t=$('toast');([...document.querySelectorAll('dialog[open]')].pop()||document.body).append(t);t.replaceChildren(text);if(act){const b=el('button','',act);b.onclick=on;t.append(b)}t.classList.add('on');clearTimeout(toast.t);if(!keep)toast.t=setTimeout(()=>t.classList.remove('on'),2400)}
 // Copy, then show it on the button itself for a moment
 async function copyFrom(b,p,label){
   const ok=await copy(p.zh);if(ok)remember(p);
@@ -162,7 +171,17 @@ async function copyFrom(b,p,label){
 const warn=p=>p.v==2?'Found in one source only. Compare with your booking.':p.v===0?'Not confirmed in a source. Check before you go.':'';
 function speak(p){const u=new SpeechSynthesisUtterance(p.zh);u.lang='zh-CN';u.rate=.8;const v=speechSynthesis.getVoices().find(v=>/^zh[-_]CN/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}
 function driver(p){$('dz').textContent=p.zh;$('dp').textContent=p.py;$('da').textContent=p.address||'';$('card').showModal()}
-const amap=p=>'https://uri.amap.com/search?keyword='+encodeURIComponent(p.zh+(p.address&&p.zh.length<8?' '+p.address:''))+(p.type=='trip'?'':'&city=310000')+'&callnative=1';
+// Amap: its own URL scheme opens the app. The web page is only for computers, or when the app does not open
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1),droid=/Android/.test(navigator.userAgent);
+const amapWord=p=>p.zh+(p.address&&p.zh.length<8?' '+p.address:'');
+const amapWeb=p=>'https://uri.amap.com/search?keyword='+encodeURIComponent(amapWord(p))+(p.type=='trip'?'':'&city=310000');
+const BOX='&lat1=31.88&lon1=120.85&lat2=30.67&lon2=122.05';
+const amap=p=>ios?'iosamap://poi?sourceApplication=shanghaifinder&name='+encodeURIComponent(amapWord(p))+(p.type=='trip'?'':BOX)+'&dev=0':droid?'androidamap://poi?sourceApplication=shanghaifinder&keywords='+encodeURIComponent(amapWord(p))+(p.type=='trip'?'':BOX)+'&dev=0':amapWeb(p);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('toast').textContent.startsWith('If Amap'))$('toast').classList.remove('on')});
+function amapLink(p){const m=el('a');m.href=amap(p);m.innerHTML=ico('map');m.append('Amap');
+  if(!ios&&!droid){m.target='_blank';m.rel='noopener'}
+  else m.onclick=()=>setTimeout(()=>{if(document.visibilityState=='visible'&&document.hasFocus())toast('If Amap did not open, it may not be installed.','Open website',()=>window.open(amapWeb(p),'_blank','noopener'),true)},2500);
+  return m}
 const toggle=(b,on)=>b.setAttribute('aria-pressed',on);
 
 // The full place: characters, copy, actions, guide text
@@ -170,14 +189,14 @@ function card(p,ride){
   const r=ride||(INFO.has(p.zh)?null:RIDE.get(p.zh)),d=el('div','pl'),i=r?null:INFO.get(p.zh),w=warn(p);
   d.append(zhEl('div','z'+(p.zh.length>9?' long':''),p.zh),el('div','p',p.py),el('div','e',r?r.en:i?i.en:p.en));
   const c=btn('big','copy','Copy characters',()=>copyFrom(c,p,'Copy characters'));d.append(c);
-  const a=el('div','acts'),m=el('a');m.href=amap(p);m.target='_blank';m.rel='noopener';m.innerHTML=ico('map');m.append('Amap');
+  const a=el('div','acts'),m=amapLink(p);
   const s=btn('','save',saved.some(x=>same(x,p))?'Saved':'Save',()=>{const on=!saved.some(x=>same(x,p));saved=on?[p,...saved]:saved.filter(x=>!same(x,p));write('shf.saved',saved);toggle(s,on);s.lastChild.textContent=on?'Saved':'Save';if(view=='saved')renderSaved()});
   toggle(s,saved.some(x=>same(x,p)));
   if(window.speechSynthesis)a.append(btn('','say','Hear it',()=>speak(p)));
   a.append(btn('','taxi','Show driver',()=>driver(p)),m,s);if(a.children.length<4)a.style.gridTemplateColumns='repeat(3,1fr)';d.append(a);
   if(w||p.note)d.append(el('p',w?'note':'note info',w||p.note));
   if(i)d.append(el('p','d',i.text),facts(p.zh));
-  if(r){d.append(el('p','d',r.text),rideFacts(r));if(r.more.length){const u=el('ul','more');u.append(...r.more.map(m=>row(spot(m,r.out))));d.append(el('h2','','Also on this ride'),u)}}
+  if(r){d.append(el('p','d',r.text),rideMap(r),rideFacts(r));if(r.more.length){const u=el('ul','more');u.append(...r.more.map(m=>row(spot(m,r.out))));d.append(el('h2','','Also on this ride'),u)}}
   if(p.address){const l=el('div','line'),x=el('div','','Address');x.append(zhEl('b','',p.address));const k=btn('cp','copy','',async()=>{const ok=await copy(p.address);toast(ok?'Address copied':'Copy was blocked. Press and hold the text.')});k.setAttribute('aria-label','Copy address');l.append(x,k);l.firstChild.style.flex=1;d.append(l)}
   if(i&&i.metro){const l=el('div','line');l.innerHTML=ico('metro');const x=el('div','',i.m?'Nearest metro, '+metroText(i):'Nearest metro'),b=el('b','',stationName(i.metro)+' ');b.append(zhEl('span','',i.metro.zh));x.append(b,i.metro.py);
     const k=btn('cp','copy','',()=>copyFrom(k,i.metro));k.setAttribute('aria-label','Copy '+i.metro.en);l.append(x,k);d.append(l)}
@@ -227,7 +246,7 @@ function renderTop(keep){
   if(!keep){const r=$('rail2'),c=r.children[theme];r.scrollLeft=c.offsetLeft-(r.clientWidth-c.offsetWidth)/2};
 }
 function renderRide(){
-  const li=r=>{const l=el('li'),b=el('button','pick');b.append(el('div','n',r.en),zhEl('b','',r.p.zh),el('span','',r.p.py),el('span','t',r.text),rideChips(r));b.onclick=()=>open(r.p,r);l.append(b,copyBtn(r.p));return l};
+  const li=r=>{const l=el('li'),b=el('button','pick');b.append(el('div','n',r.en),zhEl('b','',r.p.zh),el('span','',r.p.py),el('span','t',r.text),rideChips(r));const m=el('span','m');m.innerHTML=ico('map');m.append('See the map');b.append(m);b.onclick=()=>open(r.p,r);l.append(b,copyBtn(r.p));return l};
   const all=[...RIDE.values()];for(const o of[0,1])$('ride'+o).replaceChildren(...all.filter(r=>r.out==o).map(li));
   $('ridenotes').replaceChildren(...RIDE_NOTES.flatMap(([h,t],i)=>{const o=[el('h3','',h),el('p','',t)];if(i==1){const u=el('ul');u.append(...RIDE_SHOPS.map(s=>row(spot(s))));o.push(u)}return o}));
 }
@@ -250,8 +269,10 @@ for(const b of $('bar').children)b.onclick=()=>{go(b.dataset.v);scrollTo(0,0)};
 $('q').oninput=()=>{query=$('q').value;render()};
 $('f').onsubmit=e=>{e.preventDefault();$('q').blur()};
 $('clear').onclick=()=>{$('q').value=query='';render();$('q').focus()};
+$('bx').onclick=()=>$('big').close();
 $('dx').onclick=()=>$('card').close();
 $('sheet').onclick=e=>{if(e.target==$('sheet'))$('sheet').close()};
+for(const d of['sheet','card','big'])$(d).addEventListener('close',()=>{if($(d).contains($('toast')))($('sheet').open?$('sheet'):document.body).append($('toast'))});
 $('sheet').onclose=()=>{if(view=='find'&&!norm(query))render()};
 go('find');
 
