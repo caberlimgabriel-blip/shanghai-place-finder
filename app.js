@@ -103,6 +103,26 @@ const INFO=new Map();
 TOP.forEach(([,,,rows],t)=>rows.forEach(([zh,en,text,metro,m])=>INFO.set(zh,{en,text,m,theme:t,metro:metro&&byZh.get(metro+'站')})));
 const topTotal=INFO.size;
 const metroText=i=>i.m?(i.m<100?'next to the station':'about '+(i.m<1000?i.m+' m':(i.m/1000).toFixed(1)+' km')+' away'):'nearest station';
+// Entry and booking. A place without an entry is a public street, park or shop: free, nothing to book.
+const OPEN=['Free','Free, open to everyone.','n','No booking needed.',1];
+const entry=zh=>ENTRY[zh]||OPEN;
+const BOOK={n:'No booking',a:'Booking advised',r:'Booking required',u:'Booking not confirmed',x:''};
+function chips(zh){const[p,,b,,ok]=entry(zh),d=el('span','chips');
+  d.append(el('i',b=='x'?'c-need':!ok?'c-ask':/^Free/.test(p)?'c-free':'c-pay',ok?p:p=='Not confirmed'?'Price not confirmed':p+(/^May/.test(p)?'':', not confirmed')));
+  if(BOOK[b])d.append(el('i',{n:'c-no',a:'c-adv',r:'c-need',u:'c-ask'}[b],BOOK[b]));return d}
+function facts(zh){const[p,t,b,bt,ok]=entry(zh),d=el('div','facts');
+  const f=(h,x,w)=>{const s=el('div');s.append(el('b','',h),el('span','',x));if(w)s.append(el('em','',w));d.append(s)};
+  f('Entry',t,ok?'':'Not confirmed. Check before you go.');f(b=='x'?'Visiting':BOOK[b],bt);
+  d.append(el('p','','One adult, in yuan. Checked '+CHECKED+'.'));return d}
+// Road cycling: kept apart from Top places, so it is not counted or ticked there
+const LEVEL={E:'Easy',M:'Moderate',H:'Hard'},spot=([zh,py,en],o)=>byZh.get(zh)||{type:o?'trip':'sight',zh,py,en,v:1,address:'',note:''};
+const RIDE=new Map(RIDES.map(r=>[r[0],{en:r[2],out:r[3],text:r[4],opts:r[5],info:r[6],more:r[7],p:spot(r,r[3])}]));
+const lvl=k=>el('i','l'+k,LEVEL[k]);
+function rideChips(r){const d=el('span','chips'),n=r.opts.flatMap(o=>o[1].split(' to ').map(Number)),a=Math.min(...n),b=Math.max(...n);
+  d.append(el('i','c-pay',(a==b?a:a+' to '+b)+' km'));for(const k of'EMH')if(r.opts.some(o=>o[3]==k))d.append(lvl(k));return d}
+function rideFacts(r){const d=el('div','facts');
+  for(const[t,km,up,k]of r.opts){const s=el('div','opt'),x=el('div');x.append(el('b','',t),el('span','',km+' km'+(up?', '+up+' m of climbing':'')));s.append(x,lvl(k));d.append(s)}
+  for(const[h,t]of r.info){const s=el('div');s.append(el('b','',h),el('span','',t));d.append(s)}return d}
 const stationName=p=>p.en.replace(/ metro station$/,'');
 
 // Theme pictures: a few flat shapes each, light from the right. a = ground, i = text, then the drawing.
@@ -119,6 +139,7 @@ town:['#1f7fa3','#fff','<path d="M0 90V64h136v26z" fill="#0d4a66"/><path d="M8 6
 fun:['#ff9d87','#3d0a22','<g fill="none" stroke="#6b1637" stroke-width="3"><circle cx="68" cy="46" r="34"/><path d="M68 12v68M34 46h68M44 22l48 48M92 22L44 70"/><path d="M68 46L46 90M68 46l22 44" stroke-width="4"/></g><g fill="#c8193f"><circle cx="68" cy="12" r="6"/><circle cx="102" cy="46" r="6"/><circle cx="34" cy="46" r="6"/></g><g fill="#0b7a68"><circle cx="44" cy="22" r="6"/><circle cx="92" cy="22" r="6"/><circle cx="92" cy="70" r="6"/><circle cx="44" cy="70" r="6"/></g><circle cx="68" cy="46" r="5" fill="#fff0cf"/>'],
 eat:['#a92a4c','#fff','<path d="M16 62h104v28H16z" fill="#e6a12c"/><path d="M96 62h24v28H96z" fill="#ffc27d"/><path d="M12 56h112v8H12zM16 76h104v3H16z" fill="#6b1637"/><path d="M26 56c0-16 12-22 20-28 8 6 20 12 20 28z" fill="#ffe7dc"/><path d="M70 56c0-16 12-22 20-28 8 6 20 12 20 28z" fill="#ffe7dc"/><path d="M46 28c8 6 20 12 20 28H54c2-12-2-20-8-28zM90 28c8 6 20 12 20 28H98c2-12-2-20-8-28z" fill="#fff"/><path d="M46 32v11M40 37l3 8M52 37l-3 8M90 32v11M84 37l3 8M96 37l-3 8" stroke="#d9a493" stroke-width="2" fill="none"/>'],
 night:['#2f0b1e','#ffe3d2','<path d="M0 0h30q8 50-14 90H0zM136 0h-30q-8 50 14 90h16z" fill="#c8193f"/><path d="M14 0h8q4 50-14 90H2Q22 50 14 0zM114 0h-8q-3 50 14 90h5q-20-45-11-90z" fill="#8f1c42"/><path d="M34 90l28-78h12l28 78z" fill="#6b1637"/><ellipse cx="68" cy="82" rx="32" ry="7" fill="#ffc27d"/><path d="M66 80V58l-10-12 3-2 9 9 9-9 3 2-10 12v22z" fill="#fff0cf"/><circle cx="68" cy="46" r="5" fill="#fff0cf"/>'],
+ride:['#0d4a66','#fff','<path d="M0 90V70q30-26 62-10t74-22v52z" fill="#1f7fa3"/><path d="M0 90V82q60-16 136-6v14z" fill="#8fe0c8"/><g fill="none" stroke="#ffe7dc" stroke-width="3.500"><circle cx="44" cy="64" r="16"/><circle cx="94" cy="64" r="16"/></g><path d="M44 64l12-25h30l8 25M56 39l12 25H44M68 64l18-25M86 39l-3-9h10M50 34h12" fill="none" stroke="#ff9d87" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'],
 trip:['#ffd3a6','#3d0a22','<path d="M0 90V78h136v12z" fill="#6b1637"/><path d="M0 74V40h58c34 0 58 14 72 30 2 3 0 4-4 4z" fill="#fff"/><path d="M0 74v-8h125l5 4c2 3 0 4-4 4z" fill="#c8193f"/><path d="M74 46c20 3 32 9 42 16H86c-6 0-12-6-12-16zM10 48h14v11H10zM32 48h14v11H32zM54 48h12v11H54z" fill="#0b5f6b"/><path d="M0 78h136" stroke="#3d0a22" stroke-width="2"/>']};
 const art=k=>`<svg viewBox="0 0 136 90" aria-hidden="true">${ART[k][2]}</svg>`;
 const paint=(e,k)=>{e.style.setProperty('--tb',ART[k][0]);e.style.setProperty('--ti',ART[k][1])};
@@ -145,9 +166,9 @@ const amap=p=>'https://uri.amap.com/search?keyword='+encodeURIComponent(p.zh+(p.
 const toggle=(b,on)=>b.setAttribute('aria-pressed',on);
 
 // The full place: characters, copy, actions, guide text
-function card(p){
-  const d=el('div','pl'),i=INFO.get(p.zh),w=warn(p);
-  d.append(zhEl('div','z'+(p.zh.length>9?' long':''),p.zh),el('div','p',p.py),el('div','e',i?i.en:p.en));
+function card(p,ride){
+  const r=ride||(INFO.has(p.zh)?null:RIDE.get(p.zh)),d=el('div','pl'),i=r?null:INFO.get(p.zh),w=warn(p);
+  d.append(zhEl('div','z'+(p.zh.length>9?' long':''),p.zh),el('div','p',p.py),el('div','e',r?r.en:i?i.en:p.en));
   const c=btn('big','copy','Copy characters',()=>copyFrom(c,p,'Copy characters'));d.append(c);
   const a=el('div','acts'),m=el('a');m.href=amap(p);m.target='_blank';m.rel='noopener';m.innerHTML=ico('map');m.append('Amap');
   const s=btn('','save',saved.some(x=>same(x,p))?'Saved':'Save',()=>{const on=!saved.some(x=>same(x,p));saved=on?[p,...saved]:saved.filter(x=>!same(x,p));write('shf.saved',saved);toggle(s,on);s.lastChild.textContent=on?'Saved':'Save';if(view=='saved')renderSaved()});
@@ -155,7 +176,8 @@ function card(p){
   if(window.speechSynthesis)a.append(btn('','say','Hear it',()=>speak(p)));
   a.append(btn('','taxi','Show driver',()=>driver(p)),m,s);if(a.children.length<4)a.style.gridTemplateColumns='repeat(3,1fr)';d.append(a);
   if(w||p.note)d.append(el('p',w?'note':'note info',w||p.note));
-  if(i)d.append(el('p','d',i.text));
+  if(i)d.append(el('p','d',i.text),facts(p.zh));
+  if(r){d.append(el('p','d',r.text),rideFacts(r));if(r.more.length){const u=el('ul','more');u.append(...r.more.map(m=>row(spot(m,r.out))));d.append(el('h2','','Also on this ride'),u)}}
   if(p.address){const l=el('div','line'),x=el('div','','Address');x.append(zhEl('b','',p.address));const k=btn('cp','copy','',async()=>{const ok=await copy(p.address);toast(ok?'Address copied':'Copy was blocked. Press and hold the text.')});k.setAttribute('aria-label','Copy address');l.append(x,k);l.firstChild.style.flex=1;d.append(l)}
   if(i&&i.metro){const l=el('div','line');l.innerHTML=ico('metro');const x=el('div','',i.m?'Nearest metro, '+metroText(i):'Nearest metro'),b=el('b','',stationName(i.metro)+' ');b.append(zhEl('span','',i.metro.zh));x.append(b,i.metro.py);
     const k=btn('cp','copy','',()=>copyFrom(k,i.metro));k.setAttribute('aria-label','Copy '+i.metro.en);l.append(x,k);d.append(l)}
@@ -164,7 +186,7 @@ function card(p){
     b.innerHTML='<i>'+ico('check')+'</i>';b.append(el('span','',seen.includes(p.zh)?'Visited':'Mark as visited'));toggle(b,seen.includes(p.zh));d.append(b)}
   return d;
 }
-function open(p){const x=btn('shut','x','',()=>$('sheet').close());x.setAttribute('aria-label','Close');$('sbody').replaceChildren(card(p),x);$('sheet').showModal();$('sheet').scrollTop=0}
+function open(p,r){const x=btn('shut','x','',()=>$('sheet').close());x.setAttribute('aria-label','Close');$('sbody').replaceChildren(card(p,r),x);$('sheet').open||$('sheet').showModal();$('sheet').scrollTop=0}
 function copyBtn(p){const c=btn('cp','copy','',()=>copyFrom(c,p));c.setAttribute('aria-label','Copy '+p.en);return c}
 function row(p,rm){
   const li=el('li'),b=el('button','pick'),i=INFO.get(p.zh);
@@ -198,11 +220,16 @@ function renderTop(keep){
   $('toplist').replaceChildren(...rows.map(([zh,en,text])=>{
     const p=byZh.get(zh),i=INFO.get(zh),li=el('li'),b=el('button','pick'),h=el('div','n',en);
     if(seen.includes(zh))h.append(el('em','','Visited'));
-    b.append(h,zhEl('b','',zh),el('span','',p.py),el('span','t',text));
+    b.append(h,zhEl('b','',zh),el('span','',p.py),el('span','t',text),chips(zh));
     if(i.metro){const m=el('span','m');m.innerHTML=ico('metro');m.append(stationName(i.metro)+(i.m?', '+metroText(i):''));b.append(m)}
     b.onclick=()=>open(p);li.append(b,copyBtn(p));return li}));
   $('next').textContent='Next: '+TOP[(theme+1)%TOP.length][1];
   if(!keep){const r=$('rail2'),c=r.children[theme];r.scrollLeft=c.offsetLeft-(r.clientWidth-c.offsetWidth)/2};
+}
+function renderRide(){
+  const li=r=>{const l=el('li'),b=el('button','pick');b.append(el('div','n',r.en),zhEl('b','',r.p.zh),el('span','',r.p.py),el('span','t',r.text),rideChips(r));b.onclick=()=>open(r.p,r);l.append(b,copyBtn(r.p));return l};
+  const all=[...RIDE.values()];for(const o of[0,1])$('ride'+o).replaceChildren(...all.filter(r=>r.out==o).map(li));
+  $('ridenotes').replaceChildren(...RIDE_NOTES.flatMap(([h,t],i)=>{const o=[el('h3','',h),el('p','',t)];if(i==1){const u=el('ul');u.append(...RIDE_SHOPS.map(s=>row(spot(s))));o.push(u)}return o}));
 }
 function goTheme(i){theme=i;go('top');scrollTo(0,0)}
 function renderSaved(){
@@ -213,11 +240,11 @@ function renderSaved(){
   $('saved').replaceChildren(...out);
 }
 function go(v){
-  view=v;for(const k of['find','top','saved'])$('v-'+k).hidden=k!=v;$('hero').hidden=v!='find';
+  view=v;for(const k of['find','top','ride','saved'])$('v-'+k).hidden=k!=v;$('hero').hidden=v!='find';
   for(const b of $('bar').children)b.dataset.v==v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
-  ({find:render,top:renderTop,saved:renderSaved})[v]();
+  ({find:render,top:renderTop,ride:renderRide,saved:renderSaved})[v]();
 }
-rail($('rail1'),goTheme);rail($('rail2'),i=>{theme=i;renderTop();if($('band').getBoundingClientRect().top<0)scrollTo(0,0)});
+paint($('rband'),'ride');$('ra').innerHTML=art('ride');rail($('rail1'),goTheme);rail($('rail2'),i=>{theme=i;renderTop();if($('band').getBoundingClientRect().top<0)scrollTo(0,0)});
 $('next').onclick=()=>{theme=(theme+1)%TOP.length;renderTop();$('band').scrollIntoView()};
 for(const b of $('bar').children)b.onclick=()=>{go(b.dataset.v);scrollTo(0,0)};
 $('q').oninput=()=>{query=$('q').value;render()};

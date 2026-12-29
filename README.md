@@ -4,6 +4,10 @@ Shanghai places and roads in Chinese characters and pinyin, for pasting into Chi
 
 The **Top places** tab lists 155 places to visit in 13 themes, each with a short description and the nearest metro station. Places can be saved or ticked as visited; that is stored only on the phone.
 
+Each of those places shows its entry price and whether to book, checked on 29 December 2026. Anything not confirmed in a source is marked in the app.
+
+The **Cycling** tab lists 14 road bike rides, separate from the sightseeing list, with distances and a difficulty level.
+
 App: https://caberlimgabriel-blip.github.io/shanghai-place-finder/
 
 **Install on iPhone:** open the link in Safari, tap Share, then Add to Home Screen. Open it once from the new icon while you have internet and wait for "Saved on this phone".
@@ -14,6 +18,8 @@ Static files with no build step. Serve the folder over HTTP (`python3 -m http.se
 
 - `top.js`: the Top places guide. Each entry must match the characters of a place in `data.js`.
 - `app.js`: search, address parser and interface. `style.css`: all styling, light and dark.
+- `entry.js`: entry price and booking, keyed by Chinese name. A top place without an entry is public, free and needs no booking. Update `CHECKED` when the prices are reviewed.
+- `rides.js`: road cycling. The difficulty rule is in the comment at the top of the file.
 - Metro distances are straight lines, computed from map coordinates.
 
 ## Data and licences
