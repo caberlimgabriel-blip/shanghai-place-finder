@@ -88,62 +88,150 @@ const CUR=PLACES.findIndex(p=>p[0]=='metro');
 function pasted(z){const py=window.pinyinPro?pinyinPro.pinyin(z,{nonZh:'consecutive'}):'';return{type:'own',zh:z,py,en:'Your text',v:1,address:'',note:'Not in the list. The pinyin was generated on this phone.'}}
 
 // ---- Interface ----
-const TABS=[['recent','Recent'],['sight','Sights'],['hotel','Hotels'],['metro','Metro'],['transit','Airports and trains'],['area','Areas'],['shop','Shopping'],['food','Food'],['work','Work and study'],['health','Hospitals'],['help','Everyday']];
-let recent=[];try{recent=JSON.parse(localStorage.getItem(store))||[]}catch{}
-let cur=null,tab=recent.length?'recent':'transit',query='';
-const save=()=>{try{localStorage.setItem(store,JSON.stringify(recent))}catch{}};
-const remember=p=>{recent=[p,...recent.filter(r=>r.zh!=p.zh||r.address!=p.address)].slice(0,60);save()};
-async function copy(text,btn){
-  let ok=false;
-  try{await navigator.clipboard.writeText(text);ok=true}catch{
-    const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;opacity:0';document.body.append(t);t.select();
-    try{ok=document.execCommand('copy')}catch{} t.remove();
+const ico=n=>`<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;                // fixed markup only, never data
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const zhEl=(t,c,x)=>{const e=el(t,c,x);e.lang='zh-CN';return e};
+const btn=(c,i,label,on)=>{const b=el('button',c);b.type='button';b.innerHTML=ico(i);if(label)b.append(label);b.onclick=on;return b};
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const TABS=[['transit','Airports and trains'],['hotel','Hotels'],['metro','Metro'],['sight','Sights'],['area','Areas'],['shop','Shopping'],['food','Food'],['work','Work and study'],['health','Hospitals'],['help','Everyday'],['trip','Outside Shanghai']];
+let recent=read(store,[]),saved=read('shf.saved',[]),seen=read('shf.seen',[]),view='find',tab='transit',query='',theme=0;
+const same=(a,b)=>a.zh==b.zh&&(a.address||'')==(b.address||'');
+
+// Top places: join the guide text to the place records
+const byZh=new Map();all.forEach(p=>byZh.has(p.o.zh)||byZh.set(p.o.zh,p.o));
+const INFO=new Map();
+TOP.forEach(([,,,rows],t)=>rows.forEach(([zh,en,text,metro,m])=>INFO.set(zh,{en,text,m,theme:t,metro:metro&&byZh.get(metro+'站')})));
+const topTotal=INFO.size;
+const metroText=i=>i.m?(i.m<100?'next to the station':'about '+(i.m<1000?i.m+' m':(i.m/1000).toFixed(1)+' km')+' away'):'nearest station';
+const stationName=p=>p.en.replace(/ metro station$/,'');
+
+// Theme pictures: a few flat shapes each, light from the right. a = ground, i = text, then the drawing.
+const ART={
+first:['#c8193f','#fff','<path d="M0 90V74h136v16z" fill="#7c1a3d"/><circle cx="68" cy="52" r="20" fill="#ff9d87"/><circle cx="68" cy="14" r="7" fill="#ff9d87"/><path d="M67 0h2v90h-2zM56 66l-10 24h4l11-22zM80 66l10 24h-4L75 68z" fill="#ffd3a6"/><path d="M74 33a20 20 0 0 1 13 25 34 34 0 0 0-13-25z" fill="#ffe7cf"/>'],
+view:['#f58a6c','#3d0a22','<circle cx="98" cy="34" r="18" fill="#fff0cf"/><path d="M0 60q34-16 68 0t68 0v30H0z" fill="#c9415a"/><path d="M0 74q34-12 68 0t68 0v16H0z" fill="#8f1c42"/><path d="M22 60h48l-7 12H29zM34 60V48h20v12z" fill="#3d0a22"/><path d="M54 48h-6v12h6z" fill="#ffd3a6"/>'],
+old:['#6b1637','#ffe3d2','<path d="M18 90V34h100v56z" fill="#a92a4c"/><path d="M10 34l58-26 58 26z" fill="#d8566a"/><path d="M46 90V56a22 22 0 0 1 44 0v34z" fill="#ffd3a6"/><path d="M52 90V58a16 16 0 0 1 32 0v32z" fill="#3d0a22"/><path d="M68 42v48" stroke="#ffd3a6" stroke-width="2"/><circle cx="63" cy="68" r="2" fill="#ffd3a6"/><circle cx="73" cy="68" r="2" fill="#ffd3a6"/>'],
+walk:['#ffc27d','#3d0a22','<path d="M60 90h70L100 44h-8z" fill="#f58a6c"/><path d="M28 90V40h7v50zM112 90V52h5v38z" fill="#6b1637"/><path d="M32 6c22 0 32 14 28 26s-18 16-30 14S4 40 6 26 16 6 32 6z" fill="#0b7a68"/><path d="M44 9c12 4 18 13 16 23-2 8-9 12-16 13 6-12 6-24 0-36z" fill="#3fae93"/><path d="M114 30c12 0 17 8 15 15s-10 9-17 8-14-5-12-12 6-11 14-11z" fill="#0b7a68"/>'],
+museum:['#0b5f6b','#fff','<path d="M34 28h68l-6 34c-3 12-53 12-56 0z" fill="#3fae93"/><path d="M88 28h14l-6 34c-1 5-9 8-18 9 8-12 11-28 10-43z" fill="#8fe0c8"/><path d="M28 20h80v9H28zM44 68l-5 22h8l4-20zM92 68l5 22h-8l-4-20z" fill="#0a3f49"/><path d="M34 18V6h10v14zM92 18V6h10v14z" fill="#8fe0c8"/><circle cx="56" cy="46" r="5" fill="#0a3f49"/><circle cx="80" cy="46" r="5" fill="#0a3f49"/>'],
+art:['#ffd9d0','#3d0a22','<path d="M8 90V36h48v54z" fill="#c8193f"/><path d="M56 90V58h40v32z" fill="#f58a6c"/><path d="M96 90V22h32v68z" fill="#6b1637"/><circle cx="32" cy="62" r="14" fill="#ffc27d"/><path d="M62 90l14-24 14 24z" fill="#0b5f6b"/><path d="M104 32h16v16h-16z" fill="#ff9d87"/><path d="M104 56h16v34h-16z" fill="#a92a4c"/>'],
+faith:['#e6a12c','#3d0a22','<path d="M36 90V66h64v24zM46 58V46h44v12zM56 36V26h24v10z" fill="#a92a4c"/><path d="M22 68q12-2 18-12h56q6 10 18 12zM34 47q10-2 15-11h38q5 9 15 11zM46 27q12-3 20-19h4q8 16 20 19z" fill="#6b1637"/><path d="M60 90V74h16v16z" fill="#ffe3b0"/><path d="M67 0h2v9h-2z" fill="#6b1637"/>'],
+park:['#0b7a68','#fff','<path d="M0 90V70q40-14 136 0v20z" fill="#075145"/><path d="M68 70C44 62 32 44 34 32c14 4 24 12 28 22-2-14 0-26 6-36 6 10 8 22 6 36 4-10 14-18 28-22 2 12-10 30-34 38z" fill="#ff9d87"/><path d="M68 18c6 10 8 22 6 36 4-10 14-18 28-22 2 12-10 30-34 38 6-16 6-34 0-52z" fill="#ffd9d0"/><path d="M34 74c12-6 56-6 68 0-12 7-56 7-68 0z" fill="#3fae93"/>'],
+town:['#1f7fa3','#fff','<path d="M0 90V64h136v26z" fill="#0d4a66"/><path d="M8 66q60-62 120 0h-34a26 24 0 0 0-52 0z" fill="#d9ecef"/><path d="M68 34q32 0 60 32h-34a26 24 0 0 0-26-22z" fill="#fff"/><path d="M42 66a26 24 0 0 0 52 0z" fill="#1a6382"/><path d="M52 72h36l-6 9H58z" fill="#3d0a22"/><path d="M60 72q8-13 20 0z" fill="#ffc27d"/>'],
+fun:['#ff9d87','#3d0a22','<g fill="none" stroke="#6b1637" stroke-width="3"><circle cx="68" cy="46" r="34"/><path d="M68 12v68M34 46h68M44 22l48 48M92 22L44 70"/><path d="M68 46L46 90M68 46l22 44" stroke-width="4"/></g><g fill="#c8193f"><circle cx="68" cy="12" r="6"/><circle cx="102" cy="46" r="6"/><circle cx="34" cy="46" r="6"/></g><g fill="#0b7a68"><circle cx="44" cy="22" r="6"/><circle cx="92" cy="22" r="6"/><circle cx="92" cy="70" r="6"/><circle cx="44" cy="70" r="6"/></g><circle cx="68" cy="46" r="5" fill="#fff0cf"/>'],
+eat:['#a92a4c','#fff','<path d="M16 62h104v28H16z" fill="#e6a12c"/><path d="M96 62h24v28H96z" fill="#ffc27d"/><path d="M12 56h112v8H12zM16 76h104v3H16z" fill="#6b1637"/><path d="M26 56c0-16 12-22 20-28 8 6 20 12 20 28z" fill="#ffe7dc"/><path d="M70 56c0-16 12-22 20-28 8 6 20 12 20 28z" fill="#ffe7dc"/><path d="M46 28c8 6 20 12 20 28H54c2-12-2-20-8-28zM90 28c8 6 20 12 20 28H98c2-12-2-20-8-28z" fill="#fff"/><path d="M46 32v11M40 37l3 8M52 37l-3 8M90 32v11M84 37l3 8M96 37l-3 8" stroke="#d9a493" stroke-width="2" fill="none"/>'],
+night:['#2f0b1e','#ffe3d2','<path d="M0 0h30q8 50-14 90H0zM136 0h-30q-8 50 14 90h16z" fill="#c8193f"/><path d="M14 0h8q4 50-14 90H2Q22 50 14 0zM114 0h-8q-3 50 14 90h5q-20-45-11-90z" fill="#8f1c42"/><path d="M34 90l28-78h12l28 78z" fill="#6b1637"/><ellipse cx="68" cy="82" rx="32" ry="7" fill="#ffc27d"/><path d="M66 80V58l-10-12 3-2 9 9 9-9 3 2-10 12v22z" fill="#fff0cf"/><circle cx="68" cy="46" r="5" fill="#fff0cf"/>'],
+trip:['#ffd3a6','#3d0a22','<path d="M0 90V78h136v12z" fill="#6b1637"/><path d="M0 74V40h58c34 0 58 14 72 30 2 3 0 4-4 4z" fill="#fff"/><path d="M0 74v-8h125l5 4c2 3 0 4-4 4z" fill="#c8193f"/><path d="M74 46c20 3 32 9 42 16H86c-6 0-12-6-12-16zM10 48h14v11H10zM32 48h14v11H32zM54 48h12v11H54z" fill="#0b5f6b"/><path d="M0 78h136" stroke="#3d0a22" stroke-width="2"/>']};
+const art=k=>`<svg viewBox="0 0 136 90" aria-hidden="true">${ART[k][2]}</svg>`;
+const paint=(e,k)=>{e.style.setProperty('--tb',ART[k][0]);e.style.setProperty('--ti',ART[k][1])};
+
+const remember=p=>{recent=[p,...recent.filter(r=>!same(r,p))].slice(0,60);write(store,recent)};
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{
+    const t=document.createElement('textarea');t.value=text;t.style.cssText='position:fixed;opacity:0';($('sheet').open?$('sheet'):document.body).append(t);t.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch{} t.remove();return ok;
   }
-  const old=btn.dataset.t||(btn.dataset.t=btn.textContent);btn.textContent=ok?'Copied':'Press and hold the text';
-  clearTimeout(btn.tm);btn.tm=setTimeout(()=>btn.textContent=old,1800);
+}
+function toast(text,act,on,keep){const t=$('toast');t.replaceChildren(text);if(act){const b=el('button','',act);b.onclick=on;t.append(b)}t.classList.add('on');clearTimeout(toast.t);if(!keep)toast.t=setTimeout(()=>t.classList.remove('on'),2400)}
+// Copy, then show it on the button itself for a moment
+async function copyFrom(b,p,label){
+  const ok=await copy(p.zh);if(ok)remember(p);
+  if(!ok){toast('Copy was blocked. Press and hold the characters.');return}
+  clearTimeout(b.tm);b.classList.add('ok');b.innerHTML=ico('check');if(label)b.append('Copied');else toast('Copied '+p.zh);
+  b.tm=setTimeout(()=>{b.classList.remove('ok');b.innerHTML=ico('copy');if(label)b.append(label)},1800);
 }
 const warn=p=>p.v==2?'Found in one source only. Compare with your booking.':p.v===0?'Not confirmed in a source. Check before you go.':'';
-function show(p){
-  cur=p;$('found').hidden=!p;$('none').hidden=!!p;if(!p)return;
-  $('zh').textContent=p.zh;$('zh').className=p.zh.length>9?'long':'';$('py').textContent=p.py;$('en').textContent=p.en;
-  const w=warn(p);$('note').textContent=w||p.note||'';$('note').className=w?'w':'';
-  $('addr').hidden=!p.address;$('az').textContent=p.address||'';$('src').hidden=true;
-  $('amap').href='https://uri.amap.com/search?keyword='+encodeURIComponent(p.zh+(p.address&&p.zh.length<8?' '+p.address:''))+'&city=310000&callnative=1';
+function speak(p){const u=new SpeechSynthesisUtterance(p.zh);u.lang='zh-CN';u.rate=.8;const v=speechSynthesis.getVoices().find(v=>/^zh[-_]CN/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)}
+function driver(p){$('dz').textContent=p.zh;$('dp').textContent=p.py;$('da').textContent=p.address||'';$('card').showModal()}
+const amap=p=>'https://uri.amap.com/search?keyword='+encodeURIComponent(p.zh+(p.address&&p.zh.length<8?' '+p.address:''))+(p.type=='trip'?'':'&city=310000')+'&callnative=1';
+const toggle=(b,on)=>b.setAttribute('aria-pressed',on);
+
+// The full place: characters, copy, actions, guide text
+function card(p){
+  const d=el('div','pl'),i=INFO.get(p.zh),w=warn(p);
+  d.append(zhEl('div','z'+(p.zh.length>9?' long':''),p.zh),el('div','p',p.py),el('div','e',i?i.en:p.en));
+  const c=btn('big','copy','Copy characters',()=>copyFrom(c,p,'Copy characters'));d.append(c);
+  const a=el('div','acts'),m=el('a');m.href=amap(p);m.target='_blank';m.rel='noopener';m.innerHTML=ico('map');m.append('Amap');
+  const s=btn('','save',saved.some(x=>same(x,p))?'Saved':'Save',()=>{const on=!saved.some(x=>same(x,p));saved=on?[p,...saved]:saved.filter(x=>!same(x,p));write('shf.saved',saved);toggle(s,on);s.lastChild.textContent=on?'Saved':'Save';if(view=='saved')renderSaved()});
+  toggle(s,saved.some(x=>same(x,p)));
+  if(window.speechSynthesis)a.append(btn('','say','Hear it',()=>speak(p)));
+  a.append(btn('','taxi','Show driver',()=>driver(p)),m,s);if(a.children.length<4)a.style.gridTemplateColumns='repeat(3,1fr)';d.append(a);
+  if(w||p.note)d.append(el('p',w?'note':'note info',w||p.note));
+  if(i)d.append(el('p','d',i.text));
+  if(p.address){const l=el('div','line'),x=el('div','','Address');x.append(zhEl('b','',p.address));const k=btn('cp','copy','',async()=>{const ok=await copy(p.address);toast(ok?'Address copied':'Copy was blocked. Press and hold the text.')});k.setAttribute('aria-label','Copy address');l.append(x,k);l.firstChild.style.flex=1;d.append(l)}
+  if(i&&i.metro){const l=el('div','line');l.innerHTML=ico('metro');const x=el('div','',i.m?'Nearest metro, '+metroText(i):'Nearest metro'),b=el('b','',stationName(i.metro)+' ');b.append(zhEl('span','',i.metro.zh));x.append(b,i.metro.py);
+    const k=btn('cp','copy','',()=>copyFrom(k,i.metro));k.setAttribute('aria-label','Copy '+i.metro.en);l.append(x,k);d.append(l)}
+  else if(i&&p.type!='trip'){const l=el('div','line');l.innerHTML=ico('taxi');l.append(el('div','','No metro station close by. Go by taxi, or check the route in Amap.'));d.append(l)}
+  if(i){const b=btn('done','check','',()=>{const on=!seen.includes(p.zh);seen=on?[p.zh,...seen]:seen.filter(z=>z!=p.zh);write('shf.seen',seen);toggle(b,on);b.lastChild.textContent=on?'Visited':'Mark as visited';if(view=='top')renderTop(true);if(view=='saved')renderSaved()});
+    b.innerHTML='<i>'+ico('check')+'</i>';b.append(el('span','',seen.includes(p.zh)?'Visited':'Mark as visited'));toggle(b,seen.includes(p.zh));d.append(b)}
+  return d;
 }
+function open(p){const x=btn('shut','x','',()=>$('sheet').close());x.setAttribute('aria-label','Close');$('sbody').replaceChildren(card(p),x);$('sheet').showModal();$('sheet').scrollTop=0}
+function copyBtn(p){const c=btn('cp','copy','',()=>copyFrom(c,p));c.setAttribute('aria-label','Copy '+p.en);return c}
 function row(p,rm){
-  const li=document.createElement('li'),b=document.createElement('button'),z=document.createElement('b'),s=document.createElement('span'),e=document.createElement('span'),c=document.createElement('button');
-  b.className='pick';z.lang='zh-CN';z.textContent=p.zh;s.textContent=p.py;e.textContent=p.en+(p.address?', '+p.address:'');b.append(z,s,e);b.onclick=()=>{show(p);scrollTo({top:0})};
-  c.className='cp';c.textContent='Copy';c.setAttribute('aria-label','Copy '+p.en);c.onclick=()=>{remember(p);copy(p.zh,c)};li.append(b,c);
-  if(rm){const x=document.createElement('button');x.className='rm';x.textContent='Remove';x.onclick=()=>{recent=recent.filter(r=>r!==p);save();render(false)};li.append(x)}
+  const li=el('li'),b=el('button','pick'),i=INFO.get(p.zh);
+  b.append(zhEl('b','',p.zh),el('span','',p.py),el('span','n',(i?i.en:p.en)+(p.address?', '+p.address:'')));b.onclick=()=>open(p);li.append(b,copyBtn(p));
+  if(rm){const x=btn('rm','x','',rm);x.setAttribute('aria-label','Remove '+p.en);li.append(x)}
   return li;
 }
-function render(pick=true){
-  const has=!!norm(query);$('clear').hidden=!query;$('tabs').hidden=has;let list,cap=40;
+
+// ---- Views ----
+function render(){
+  const has=!!norm(query);document.body.classList.toggle('q',has&&view=='find');$('clear').hidden=!query;$('home').hidden=has;$('none').hidden=true;let list,cap=40;
   if(has){
-    list=search(query);if(pick)show(list[0]||null);
-    $('lh').hidden=!loose&&list.length<2;$('lh').textContent=loose?'No exact match. Closest places:':list.length+' possible places, check which one is yours';if(list.length<2&&!loose)list=[];
+    list=search(query);const best=list[0];$('best').replaceChildren(...best?[card(best)]:[]);$('none').hidden=!!best;
+    $('lh').hidden=list.length<2;$('lh').textContent=loose?'Other close names':'Or one of these '+(list.length-1);
+    if(loose&&best)$('best').prepend(el('p','note info','No exact match. This is the closest name.'));
+    list=list.slice(1);
   }else{
-    if(!cur)show(recent[0]||all[0].o);cap=80;
-    $('lh').hidden=tab!='recent'||recent.length>0;$('lh').textContent='Places you copy will stay here.';
-    $('tabs').replaceChildren(...TABS.map(([k,t])=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',k==tab);b.onclick=()=>{tab=k;const x=$('tabs').scrollLeft;render(false);$('tabs').scrollLeft=x};return b}));
-    list=tab=='recent'?recent:all.filter(p=>p.o.type==tab).map(p=>p.o);
+    $('best').replaceChildren();cap=60;$('lh').hidden=true;
+    $('rec').hidden=!recent.length;$('reclist').replaceChildren(...recent.slice(0,3).map(p=>row(p)));
+    $('tabs').replaceChildren(...TABS.map(([k,t])=>{const b=el('button','',t);toggle(b,k==tab);b.onclick=()=>{tab=k;render()};return b}));
+    list=all.filter(p=>p.o.type==tab).map(p=>p.o);
   }
-  $('list').replaceChildren(...list.slice(0,cap).map(p=>row(p,!has&&tab=='recent')));
+  $('list').replaceChildren(...list.slice(0,cap).map(p=>row(p)));
   $('more').hidden=list.length<=cap;$('more').textContent='Showing '+cap+' of '+list.length+'. Type a name to find the others.';
 }
+function rail(host,go){host.replaceChildren(...TOP.map(([k,t],i)=>{const b=el('button','tile');paint(b,k);b.innerHTML=art(k);b.prepend(t);b.onclick=()=>go(i);return b}))}
+function renderTop(keep){
+  const[k,t,s,rows]=TOP[theme],n=seen.filter(z=>INFO.has(z)).length;
+  $('count').textContent=n?n+' of '+topTotal+' visited':topTotal+' places in '+TOP.length+' themes, all available offline';
+  paint($('band'),k);$('tt').textContent=t;$('ts').textContent=s;$('ta').innerHTML=art(k);
+  $('toplist').replaceChildren(...rows.map(([zh,en,text])=>{
+    const p=byZh.get(zh),i=INFO.get(zh),li=el('li'),b=el('button','pick'),h=el('div','n',en);
+    if(seen.includes(zh))h.append(el('em','','Visited'));
+    b.append(h,zhEl('b','',zh),el('span','',p.py),el('span','t',text));
+    if(i.metro){const m=el('span','m');m.innerHTML=ico('metro');m.append(stationName(i.metro)+(i.m?', '+metroText(i):''));b.append(m)}
+    b.onclick=()=>open(p);li.append(b,copyBtn(p));return li}));
+  $('next').textContent='Next: '+TOP[(theme+1)%TOP.length][1];
+  if(!keep){const r=$('rail2'),c=r.children[theme];r.scrollLeft=c.offsetLeft-(r.clientWidth-c.offsetWidth)/2};
+}
+function goTheme(i){theme=i;go('top');scrollTo(0,0)}
+function renderSaved(){
+  const out=[],sec=(t,items,empty)=>{out.push(el('h2','',t));if(!items.length)return out.push(el('p','empty',empty));const u=el('ul');u.append(...items);out.push(u)};
+  sec('Your places',saved.map(p=>row(p)),'Open any place and tap Save. Your hotel is a good first one.');
+  sec('Copied recently',recent.map(p=>row(p,()=>{recent=recent.filter(r=>r!==p);write(store,recent);renderSaved()})),'Places you copy will stay here.');
+  const v=seen.filter(z=>INFO.has(z)).map(z=>byZh.get(z));sec('Visited',v.map(p=>row(p)),'Tick places in Top places as you go.');
+  $('saved').replaceChildren(...out);
+}
+function go(v){
+  view=v;for(const k of['find','top','saved'])$('v-'+k).hidden=k!=v;$('hero').hidden=v!='find';
+  for(const b of $('bar').children)b.dataset.v==v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
+  ({find:render,top:renderTop,saved:renderSaved})[v]();
+}
+rail($('rail1'),goTheme);rail($('rail2'),i=>{theme=i;renderTop();if($('band').getBoundingClientRect().top<0)scrollTo(0,0)});
+$('next').onclick=()=>{theme=(theme+1)%TOP.length;renderTop();$('band').scrollIntoView()};
+for(const b of $('bar').children)b.onclick=()=>{go(b.dataset.v);scrollTo(0,0)};
 $('q').oninput=()=>{query=$('q').value;render()};
 $('f').onsubmit=e=>{e.preventDefault();$('q').blur()};
 $('clear').onclick=()=>{$('q').value=query='';render();$('q').focus()};
-$('copy').onclick=()=>{remember(cur);copy(cur.zh,$('copy'))};
-$('acopy').onclick=()=>copy(cur.address,$('acopy'));
-$('show').onclick=()=>{$('dz').textContent=cur.zh;$('dp').textContent=cur.py;$('da').textContent=cur.address||'';$('card').showModal()};
 $('dx').onclick=()=>$('card').close();
-if(!window.speechSynthesis)$('say').hidden=true;
-else $('say').onclick=()=>{const u=new SpeechSynthesisUtterance(cur.zh);u.lang='zh-CN';u.rate=.8;const v=speechSynthesis.getVoices().find(v=>/^zh[-_]CN/i.test(v.lang));if(v)u.voice=v;speechSynthesis.cancel();speechSynthesis.speak(u)};
-render();
+$('sheet').onclick=e=>{if(e.target==$('sheet'))$('sheet').close()};
+$('sheet').onclose=()=>{if(view=='find'&&!norm(query))render()};
+go('find');
 
 const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;$('inst').hidden=!!app;
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)toast('A new version is ready.','Reload',()=>location.reload(),true)});
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('off').textContent='Saved on this phone. It works without internet.').catch(()=>$('off').textContent='The offline copy could not be saved. Reload with internet.');
 }else $('off').hidden=true;
 window.finder={search,roads};
